@@ -13,6 +13,7 @@ _PROMPTS = Path(__file__).parent / "prompts"
 _CITATION_FORM = '[12:34] "exact words from the source"'
 _ARTICLE_CITATION_FORM = '[¶3] "exact words from the source"'
 _TIMEOUT_SECONDS = 1800
+_ERROR_TAIL = 1000
 
 
 def _defang(text: str) -> str:
@@ -72,7 +73,9 @@ def summarize(source: Source, model: str = "sonnet") -> str:
                 text=True,
             )
         except subprocess.CalledProcessError as err:
-            raise RuntimeError(f"claude failed: {err.stderr}") from err
+            # claude prints some reasons, like being signed out, on stdout.
+            reason = f"{err.stdout}{err.stderr}".strip()[-_ERROR_TAIL:]
+            raise RuntimeError(f"claude failed: {reason}") from err
         except subprocess.TimeoutExpired as err:
             raise RuntimeError(f"claude timed out after {err.timeout}s") from err
     if not result.stdout.strip():
