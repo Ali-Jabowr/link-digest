@@ -26,6 +26,7 @@ class Source:
     post_text: str  # the text of the post around the content, may be ""
     segments: list[Segment]
     note: str = ""  # told to the owner in the summary, never sent to Claude
+    links: tuple[str, ...] = ()  # listed at the end of the Report
 
 
 @dataclass(frozen=True)
