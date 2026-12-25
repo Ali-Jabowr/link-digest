@@ -133,6 +133,11 @@ class JobQueue:
             ).fetchone()
         return row is not None and row[0] == "pending"
 
+    def release(self, job_id: int) -> None:
+        """Put a job back without counting an attempt."""
+        with self._connect() as conn:
+            conn.execute("UPDATE jobs SET status = 'pending' WHERE id = ?", (job_id,))
+
     def retry_delivery(self, job_id: int) -> None:
         """Count a try that hit an outage. Unlike fail, this never gives up."""
         with self._connect() as conn:

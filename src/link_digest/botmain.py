@@ -15,7 +15,7 @@ from link_digest.bot import Sender, handle_update, process_next
 from link_digest.cli import _DEFAULT_HTML, _DEFAULT_NOTES, choose_fetch
 from link_digest.pipeline import Digest, digest_reusing_source, forget_source
 from link_digest.queue import JobQueue
-from link_digest.summarize import summarize
+from link_digest.summarize import claude_available, summarize
 from link_digest.telegram import Telegram, TelegramError
 
 log = logging.getLogger(__name__)
@@ -93,7 +93,13 @@ def main(argv: list[str] | None = None) -> int:
     run = _runner(args.notes_dir.expanduser(), args.html_dir.expanduser(), sources_dir)
     worker = threading.Thread(
         target=_work,
-        args=(queue, run, telegram, lambda url: forget_source(url, sources_dir)),
+        args=(
+            queue,
+            run,
+            telegram,
+            lambda url: forget_source(url, sources_dir),
+            claude_available,
+        ),
         daemon=True,
     )
     worker.start()
@@ -125,7 +131,9 @@ def _work(
     available: Callable[[], bool] = lambda: True,
 ) -> None:
     while True:
-        if not process_next(queue, run, send, time.sleep, forget=forget):
+        if not process_next(
+            queue, run, send, time.sleep, forget=forget, available=available
+        ):
             time.sleep(_IDLE_SECONDS)
 
 
