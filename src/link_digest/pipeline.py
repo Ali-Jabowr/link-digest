@@ -69,7 +69,7 @@ def digest(
     title = _title(report)
     checks = check_citations(report, source.segments)
     unverified = sum(not check.verified for check in checks)
-    marked = mark_unverified(report, checks)
+    marked = mark_unverified(report, checks) + _links_section(source.links)
     name = f"{today.isoformat()} {title}"
     md_path = notes_dir / f"{name}.md"
     html_path = html_dir / f"{name}.html"
@@ -94,6 +94,13 @@ def digest(
         unverified,
         source.kind,
     )
+
+
+def _links_section(links: tuple[str, ...]) -> str:
+    if not links:
+        return ""
+    items = "".join(f"- [{link}]({link})\n" for link in links)
+    return f"\n\n## Links in this post\n\n{items}"
 
 
 def digest_reusing_source(
@@ -160,6 +167,8 @@ def _load_source(saved: Path) -> Source | None:
             fields["kind"],
             fields["post_text"],
             [Segment(s["start_seconds"], s["text"]) for s in fields["segments"]],
+            fields.get("note", ""),  # absent from a Source saved before it existed
+            tuple(fields.get("links", ())),  # the same
         )
     except FileNotFoundError:
         return None

@@ -70,7 +70,10 @@ X articles and text posts are read through the third-party public FxTwitter API
 (`api.fxtwitter.com`), which sees the ids of the posts you read. A post in a thread
 gives one report of the author's whole thread, with other people's replies left out
 and quoted posts labelled. If the thread can't be looked up, only the post is read
-and the summary says so. Links inside a post are not followed.
+and the summary says so.
+
+A post of up to 280 characters with one link is read from the linked page instead, one
+hop only. Other posts list their links at the end of the report.
 
 It writes a Markdown note and an HTML report, and prints their paths and the
 citation counts. `./scripts/smoke.sh` runs the whole thing with the real tools on a
@@ -108,7 +111,6 @@ Near term:
 
 - A status message under each Link that shows its progress and errors, then an
   estimate of when its Report will be ready, built from recorded run times.
-- Links inside a post.
 - Importing Links from a Telegram Desktop export, so none are lost while the bot
   is off.
 - Pausing the queue while Claude is unavailable instead of failing jobs.

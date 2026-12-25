@@ -20,6 +20,7 @@ _API = "https://api.fxtwitter.com/i/status/"
 _THREAD_API = "https://api.fxtwitter.com/2/thread/"
 _NO_THREAD = "Only this post was read: its Thread could not be looked up."
 _TIMEOUT_SECONDS = 30
+_MAX_WRAPPER = 280  # characters, counting a link as X does, by its t.co form
 _SITES = ("x.com", "twitter.com")
 _HOSTS = {f"{prefix}{site}" for prefix in ("", "www.", "mobile.") for site in _SITES}
 _STATUS_PATH = re.compile(r"/(?:\w+|i/web)/status/([0-9]+)(?:/.*)?")
@@ -71,13 +72,15 @@ def _split(text: str) -> list[str]:
     return re.split(r"\n\s*\n", text)
 
 
-def _thread_texts(payload: dict[str, Any]) -> list[str]:
-    """Return the paragraphs of the linked post's author, in Thread order."""
+def _author_posts(payload: dict[str, Any]) -> list[dict[str, Any]]:
     author = payload["status"]["author"]["screen_name"]
+    return [p for p in payload["thread"] if p["author"]["screen_name"] == author]
+
+
+def _thread_texts(posts: list[dict[str, Any]]) -> list[str]:
+    """Return the paragraphs of a Thread's posts, in order."""
     texts: list[str] = []
-    for post in payload["thread"]:
-        if post["author"]["screen_name"] != author:
-            continue
+    for post in posts:
         texts += _split(post["text"])
         quote = post.get("quote")
         if quote:
@@ -104,7 +107,46 @@ def _fetch_single_post(url: str, post_id: str) -> Source:
     return source_from_status(url, payload) or fetch_video(url)
 
 
+def _links(posts: list[dict[str, Any]]) -> tuple[str, ...]:
+    """Return the real URLs the posts link to, without duplicates or quoted posts."""
+    links: dict[str, None] = {}  # a dict keeps insertion order
+    for post in posts:
+        quoted_id = (post.get("quote") or {}).get("id")
+        for facet in (post.get("raw_text") or {}).get("facets") or []:
+            if facet["type"] != "url":
+                continue
+            link = facet["replacement"]
+            if quoted_id is None or status_id(link) != quoted_id:
+                links[link] = None
+    return tuple(links)
+
+
+def _is_wrapper(posts: list[dict[str, Any]], links: tuple[str, ...]) -> bool:
+    if len(posts) != 1 or len(links) != 1:
+        return False
+    return len(posts[0]["raw_text"]["text"]) <= _MAX_WRAPPER
+
+
+def _follow(link: str, post_text: str) -> Source:
+    # Imported here because cli imports this module.
+    from link_digest.cli import choose_fetch
+
+    # One hop only: a linked X post is read without following its own Link.
+    page = (
+        _read_post(link, follow=False) if status_id(link) else choose_fetch(link)(link)
+    )
+    return dataclasses.replace(
+        page,
+        post_text=f"{post_text}\n\n{page.post_text}".strip(),
+        note=f"The post only points to {link}, so that was read. {page.note}".strip(),
+    )
+
+
 def fetch_x(url: str) -> Source:
+    return _read_post(url, follow=True)
+
+
+def _read_post(url: str, follow: bool) -> Source:
     post_id = status_id(url)
     if post_id is None:
         raise ValueError(f"not an X post URL: {url}")
@@ -112,8 +154,10 @@ def fetch_x(url: str) -> Source:
     try:
         payload = _read_json(_THREAD_API + post_id, post_id)
         status = payload["status"]
-        texts = _thread_texts(payload)
+        posts = _author_posts(payload)
+        texts = _thread_texts(posts)
         paragraphs = _paragraphs(texts)
+        links = _links(posts)
         if not paragraphs:
             raise ValueError("the Thread has no text")
     except (RuntimeError, ValueError, KeyError, TypeError) as err:
@@ -124,5 +168,7 @@ def fetch_x(url: str) -> Source:
         return _fetch_single_post(url, post_id)
     if (status.get("media") or {}).get("videos"):
         thread_text = "\n\n".join(text.strip() for text in texts)
-        return dataclasses.replace(fetch_video(url), post_text=thread_text)
-    return Source(url, "article", "", paragraphs)
+        return dataclasses.replace(fetch_video(url), post_text=thread_text, links=links)
+    if follow and _is_wrapper(posts, links):
+        return _follow(links[0], texts[0].strip())
+    return Source(url, "article", "", paragraphs, links=links)
