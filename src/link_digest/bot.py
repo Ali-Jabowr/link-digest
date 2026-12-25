@@ -20,6 +20,7 @@ _X_HOSTS = {"x.com", "www.x.com", "twitter.com", "www.twitter.com"}
 _MAX_MESSAGE = 4000
 _BACKOFF_START = 5  # seconds
 _BACKOFF_MAX = 300  # seconds
+_PROBE_SECONDS = 900
 
 
 class Sender(Protocol):
@@ -74,6 +75,8 @@ def process_next(
     send: Sender,
     sleep: Callable[[float], None] = lambda _seconds: None,
     clock: Callable[[], float] = time.monotonic,
+    forget: Callable[[str], None] = lambda _url: None,
+    available: Callable[[], bool] = lambda: True,
 ) -> bool:
     """Run the oldest job. Return False if there was none."""
     job = queue.next_job()
@@ -85,12 +88,18 @@ def process_next(
         try:
             digest = run(job.url)
         except DigestError as err:
+            if err.step == "summarize" and not available():
+                queue.release(job.id)
+                _pause(send, job, err, sleep, available)
+                return True
             if not queue.fail(job.id):
+                forget(job.url)
                 _notify_failure(send, job.chat_id, job.message_id, job.url, err)
             return True
         except Exception:
             # Count it so a job that always crashes can't restart the bot forever.
-            queue.fail(job.id)
+            if not queue.fail(job.id):
+                forget(job.url)
             raise
         queue.record_run(job.id, digest.kind, clock() - started)
         queue.save_digest(job.id, digest)
@@ -108,6 +117,30 @@ def process_next(
         raise
     queue.complete(job.id)
     return True
+
+
+def _pause(
+    send: Sender,
+    job: Job,
+    err: DigestError,
+    sleep: Callable[[float], None],
+    available: Callable[[], bool],
+) -> None:
+    """Tell the group once, then wait here until Claude answers again."""
+    log.warning("pausing, Claude is unavailable: %s", err)
+    try:
+        send.reply(
+            job.chat_id,
+            job.message_id,
+            "Claude is unavailable, so the queue is paused. No Link is lost, and it "
+            f"resumes on its own.\n{err}",
+        )
+    except TelegramError as send_err:
+        log.warning("could not announce the pause: %s", send_err)
+    sleep(_PROBE_SECONDS)
+    while not available():
+        sleep(_PROBE_SECONDS)
+    log.info("Claude is back, resuming")
 
 
 def _after_failed_delivery(

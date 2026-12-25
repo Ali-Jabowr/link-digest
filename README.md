@@ -77,6 +77,10 @@ answered with a short summary and the HTML report. A link that was sent before i
 not processed again, unless it failed: sending a failed link again retries it, and
 reuses its report if one was already made.
 
+When Claude can't be reached, for example at a usage limit or after a sign-out, the bot
+says so once in the group and pauses. It checks every 15 minutes and carries on with the
+same link when Claude answers.
+
 1. Create a bot with BotFather (`/newbot`) and copy its token.
 2. Turn off privacy mode with `/setprivacy` in BotFather, so the bot sees every
    message in the group.
@@ -105,7 +109,6 @@ Near term:
 - Whole X threads, articles outside X, and links inside a post.
 - Importing Links from a Telegram Desktop export, so none are lost while the bot
   is off.
-- Pausing the queue while Claude is unavailable instead of failing jobs.
 
 Later: more sources such as YouTube, Instagram and Reddit, and other ways to pull
 information out of a video beyond its transcript.
