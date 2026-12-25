@@ -7,6 +7,7 @@ license = "MIT"
 dependencies = [
     "av>=18,<19",
     "faster-whisper>=1.2.1",
+    "trafilatura>=2.4.0",
 ]
 
 [project.scripts]

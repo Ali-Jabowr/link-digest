@@ -19,9 +19,11 @@ flowchart LR
     L[Link] --> Q[(Job queue<br/>SQLite)]
     Q --> F{Kind of Source}
     F -->|video| V[yt-dlp + faster-whisper<br/>timestamped transcript]
-    F -->|article / post| A[FxTwitter API<br/>numbered paragraphs]
+    F -->|X article / post| A[FxTwitter API<br/>numbered paragraphs]
+    F -->|other article| P[trafilatura<br/>numbered paragraphs]
     V --> C[claude -p<br/>writes the Report]
     A --> C
+    P --> C
     C --> K[Citation check<br/>unverified points are marked]
     K --> R[Markdown note<br/>+ HTML Report]
 ```
@@ -59,8 +61,10 @@ uv sync
 uv run link-digest <URL or local file> [--notes-dir DIR] [--html-dir DIR]
 ```
 
-It takes X videos, X articles, X text posts, and videos from any other site yt-dlp
-supports.
+It takes X videos, X articles, X text posts, articles from any other site, and videos
+from any site yt-dlp supports. A page with too little text to be an article is tried
+as a video. Pages behind a paywall or built by JavaScript can't be read, and the error
+says so.
 
 X articles and text posts are read through the third-party public FxTwitter API
 (`api.fxtwitter.com`), which sees the ids of the posts you read. Only the post
@@ -102,7 +106,7 @@ Near term:
 
 - A status message under each Link that shows its progress and errors, then an
   estimate of when its Report will be ready, built from recorded run times.
-- Whole X threads, articles outside X, and links inside a post.
+- Whole X threads, and links inside a post.
 - Importing Links from a Telegram Desktop export, so none are lost while the bot
   is off.
 - Pausing the queue while Claude is unavailable instead of failing jobs.
