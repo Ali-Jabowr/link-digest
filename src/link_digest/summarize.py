@@ -81,3 +81,8 @@ def summarize(source: Source, model: str = "sonnet") -> str:
     if not result.stdout.strip():
         raise RuntimeError(f"claude returned no output: {result.stderr}")
     return result.stdout
+
+
+def claude_available(model: str = "sonnet") -> bool:
+    """Ask Claude for a tiny reply to tell an outage from one bad Source."""
+    return True

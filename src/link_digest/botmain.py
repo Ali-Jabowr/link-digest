@@ -122,6 +122,7 @@ def _work(
     run: Callable[[str], Digest],
     send: Sender,
     forget: Callable[[str], None] = lambda _url: None,
+    available: Callable[[], bool] = lambda: True,
 ) -> None:
     while True:
         if not process_next(queue, run, send, time.sleep, forget=forget):
