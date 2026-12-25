@@ -63,8 +63,10 @@ It takes X videos, X articles, X text posts, and videos from any other site yt-d
 supports.
 
 X articles and text posts are read through the third-party public FxTwitter API
-(`api.fxtwitter.com`), which sees the ids of the posts you read. Only the post
-itself is read: threads and links inside a post are not followed yet.
+(`api.fxtwitter.com`), which sees the ids of the posts you read. A post in a thread
+gives one report of the author's whole thread, with other people's replies left out
+and quoted posts labelled. If the thread can't be looked up, only the post is read
+and the summary says so. Links inside a post are not followed.
 
 It writes a Markdown note and an HTML report, and prints their paths and the
 citation counts. `./scripts/smoke.sh` runs the whole thing with the real tools on a
@@ -102,7 +104,7 @@ Near term:
 
 - A status message under each Link that shows its progress and errors, then an
   estimate of when its Report will be ready, built from recorded run times.
-- Whole X threads, articles outside X, and links inside a post.
+- Articles outside X, and links inside a post.
 - Importing Links from a Telegram Desktop export, so none are lost while the bot
   is off.
 - Pausing the queue while Claude is unavailable instead of failing jobs.
