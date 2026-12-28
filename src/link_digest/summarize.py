@@ -1,10 +1,13 @@
 """Build the prompt and run Claude to turn a source into a cited report."""
 
+import logging
 import subprocess
 import tempfile
 from pathlib import Path
 
 from link_digest.pipeline import Source, format_source_lines
+
+log = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = (
     "You write source-cited reports. You have no tools. Reply only with the report."
@@ -13,6 +16,8 @@ _PROMPTS = Path(__file__).parent / "prompts"
 _CITATION_FORM = '[12:34] "exact words from the source"'
 _ARTICLE_CITATION_FORM = '[¶3] "exact words from the source"'
 _TIMEOUT_SECONDS = 1800
+_ERROR_TAIL = 1000
+_PROBE_TIMEOUT_SECONDS = 120
 
 
 def _defang(text: str) -> str:
@@ -72,9 +77,30 @@ def summarize(source: Source, model: str = "sonnet") -> str:
                 text=True,
             )
         except subprocess.CalledProcessError as err:
-            raise RuntimeError(f"claude failed: {err.stderr}") from err
+            # claude prints some reasons, like being signed out, on stdout.
+            reason = f"{err.stdout}{err.stderr}".strip()[-_ERROR_TAIL:]
+            raise RuntimeError(f"claude failed: {reason}") from err
         except subprocess.TimeoutExpired as err:
             raise RuntimeError(f"claude timed out after {err.timeout}s") from err
     if not result.stdout.strip():
         raise RuntimeError(f"claude returned no output: {result.stderr}")
     return result.stdout
+
+
+def claude_available(model: str = "sonnet") -> bool:
+    """Ask Claude for a tiny reply to tell an outage from one bad Source."""
+    with tempfile.TemporaryDirectory() as cwd:
+        try:
+            result = subprocess.run(  # noqa: S603 - argument list, no shell
+                build_command(model),
+                input="Reply with OK.",
+                cwd=cwd,
+                timeout=_PROBE_TIMEOUT_SECONDS,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+        except (OSError, subprocess.SubprocessError) as err:
+            log.warning("Claude did not answer the check: %s", err)
+            return False
+    return bool(result.stdout.strip())
