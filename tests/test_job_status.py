@@ -259,7 +259,12 @@ def test_the_worker_passes_status_updates_through(
     monkeypatch.setattr("link_digest.botmain.time.sleep", stop)
 
     with pytest.raises(Stop):
-        _work(queue, _finished, FakeTelegram(), lambda url, text: shown.append(text))
+        _work(
+            queue,
+            _finished,
+            FakeTelegram(),
+            status=lambda url, text: shown.append(text),
+        )
 
     assert shown == ["Fetching the Source", "Sending", "Done"]
 
